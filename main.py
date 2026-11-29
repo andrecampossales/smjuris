@@ -1,7 +1,8 @@
+from decimal import Decimal
 from enum import StrEnum
 
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 app = FastAPI()
 
@@ -23,7 +24,7 @@ class Processo(BaseModel):
     numero_cnj: str
     vara: str
     status: StatusProcesso
-    valor_da_causa: str
+    valor_da_causa: Decimal = Field(ge=0, decimal_places=2)
     escritorio_defende: PoloProcessual
 
 
@@ -49,13 +50,6 @@ processos = [
         "valor_da_causa": "100000.00",
         "escritorio_defende": "ATIVO",
     },
-    {
-        "numero_cnj": "0000004-63.2025.8.26.0001",
-        "vara": "27ª Cível",
-        "status": "SUSPENSO",
-        "valor_da_causa": "10000.00",
-        "escritorio_defende": "PASSIVO",
-    },
 ]
 
 
@@ -71,12 +65,12 @@ def saudar():
     return {"mensagem": "API do SMJuris no ar", "versao": "0.1.0"}
 
 
-@app.get("/processos")
+@app.get("/processos", response_model=list[Processo])
 def listar_processos():
     return processos
 
 
-@app.get("/processos/{numero_cnj}")
+@app.get("/processos/{numero_cnj}", response_model=Processo)
 def consultar_processo(numero_cnj: str):
     indice = buscar_indice(numero_cnj)
 
@@ -85,7 +79,7 @@ def consultar_processo(numero_cnj: str):
     return processos[indice]
 
 
-@app.post("/processos", status_code=201)
+@app.post("/processos", status_code=201, response_model=Processo)
 def cadastrar_processo(processo: Processo):
     indice = buscar_indice(processo.numero_cnj)
     if indice is not None:
@@ -94,7 +88,7 @@ def cadastrar_processo(processo: Processo):
     return processo
 
 
-@app.put("/processos/{numero_cnj}")
+@app.put("/processos/{numero_cnj}", response_model=Processo)
 def atualizar_processo(numero_cnj: str, processo: Processo):
     if numero_cnj != processo.numero_cnj:
         raise HTTPException(
