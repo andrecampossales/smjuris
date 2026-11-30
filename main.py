@@ -2,7 +2,9 @@ from decimal import Decimal
 from enum import StrEnum
 
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+from cnj import normalizar_cnj
 
 app = FastAPI()
 
@@ -26,6 +28,11 @@ class Processo(BaseModel):
     status: StatusProcesso
     valor_da_causa: Decimal = Field(ge=0, decimal_places=2)
     escritorio_defende: PoloProcessual
+
+    @field_validator("numero_cnj")
+    @classmethod
+    def validar_numero_cnj(cls, numero: str) -> str:
+        return normalizar_cnj(numero)
 
 
 processos = [
@@ -54,8 +61,12 @@ processos = [
 
 
 def buscar_indice(numero_cnj: str) -> int | None:
+    try:
+        numero = normalizar_cnj(numero_cnj)
+    except ValueError:
+        return None
     for indice, processo in enumerate(processos):
-        if numero_cnj == processo["numero_cnj"]:
+        if numero == processo["numero_cnj"]:
             return indice
     return None
 
@@ -90,13 +101,13 @@ def cadastrar_processo(processo: Processo):
 
 @app.put("/processos/{numero_cnj}", response_model=Processo)
 def atualizar_processo(numero_cnj: str, processo: Processo):
-    if numero_cnj != processo.numero_cnj:
-        raise HTTPException(
-            status_code=400, detail="Não é permitido alterar o número CNJ do processo."
-        )
     indice = buscar_indice(numero_cnj)
     if indice is None:
         raise HTTPException(status_code=404, detail="Processo não encontrado.")
+    if processo.numero_cnj != processos[indice]["numero_cnj"]:
+        raise HTTPException(
+            status_code=400, detail="Não é permitido alterar o número CNJ do processo."
+        )
     processos[indice] = processo.model_dump()
     return processos[indice]
 
